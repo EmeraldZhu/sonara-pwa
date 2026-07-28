@@ -1,0 +1,32 @@
+name: Deploy web preview to Cloudflare Pages
+
+on:
+  push:
+    branches: [webpreview-pwa]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @lunara/app build:webpreview
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 32fd6c0c5590543d3f8ab1911dc8d64c
+          command: pages deploy app/dist --project-name=sonara-pwa --branch=webpreview-pwa
