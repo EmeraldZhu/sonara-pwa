@@ -7,6 +7,17 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
     <meta name="theme-color" content="#FFF7F9" />
+    <!--
+      These tags only take effect if a service worker is registered, which
+      main.tsx only does in the `webpreview` build mode. They are inert
+      (no install prompt, no offline caching) in the default web build and
+      the Capacitor native builds.
+    -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Lunara" />
     <title>Lunara</title>
   </head>
   <body>

@@ -9,6 +9,13 @@ export const isNative = Capacitor.isNativePlatform()
 export const nativePlatform = Capacitor.getPlatform()
 
 /**
+ * True only for the opt-in `webpreview` build — a scoped-down installable
+ * web build with no Health app import, biometric lock, or native reminders.
+ * Never true for `pnpm dev`, `pnpm build`, or the native Capacitor builds.
+ */
+export const isWebPreview = !isNative && import.meta.env.MODE === 'webpreview'
+
+/**
  * Keep the React application platform-agnostic while the native shells own
  * operating-system concerns. Every call is guarded so the browser build
  * remains a useful development surface.

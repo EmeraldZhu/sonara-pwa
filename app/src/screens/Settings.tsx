@@ -60,7 +60,7 @@ import {
   notificationPermission,
   syncReminderPlans,
 } from '../native/notifications'
-import { isNative, nativePlatform } from '../native/runtime'
+import { isNative, isWebPreview, nativePlatform } from '../native/runtime'
 import {
   clearSecureSecrets,
   deleteSecureSecret,
@@ -659,6 +659,15 @@ export function Settings() {
       {status && (
         <div className="card" style={{ background: 'var(--rose-100)', fontSize: 14 }}>
           {status}
+        </div>
+      )}
+      {isWebPreview && (
+        <div className="card" style={{ background: 'var(--rose-100)', fontSize: 14 }}>
+          <strong>Web preview.</strong> Health app import, biometric lock, and native
+          reminders need the installed iOS or Android app — see the Releases page.
+          Data here lives in this browser only; it is not the hardware-backed storage
+          the native apps use, so treat this build as a way to try Lunara, not to keep
+          your real health records.
         </div>
       )}
 
