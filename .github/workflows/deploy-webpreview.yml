@@ -3,6 +3,7 @@ name: Deploy web preview to Cloudflare Pages
 on:
   push:
     branches: [webpreview-pwa]
+  workflow_dispatch: {}
 
 jobs:
   deploy:
