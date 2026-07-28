@@ -16,7 +16,7 @@ goes to those upstream projects.
 
 ## Install the web preview
 
-**Live:** https://sonara-pwa.pages.dev — auto-deployed from `webpreview-pwa` on every push.
+**Live:** https://sonara-pwa.pages.dev — auto-deployed from `ios-pwa` on every push.
 
 ### iOS (Safari only — Chrome/Firefox on iOS can't install PWAs)
 
@@ -40,12 +40,16 @@ native iOS/Android app (see
 
 | Branch | Purpose |
 |---|---|
-| `webpreview-pwa` (default) | Active development, including this PWA build. |
+| `ios-pwa` (default) | Active development. Closes the iOS PWA capability gaps — see [`docs/ROADMAP.md`](docs/ROADMAP.md). Deploys to the live URL above. |
+| `webpreview-pwa` | The original PWA build, before the iOS-specific work. Still deploys, to a preview URL. |
 | `main` | Untouched mirror of upstream `sonara`'s `main` — only fast-forwarded, never committed to directly. |
+
+Android already ships a release APK from the `sonara` repo and needs none of
+the iOS workarounds, so that work is deliberately kept off `webpreview-pwa`.
 
 ```sh
 git fetch upstream && git checkout main && git merge upstream/main
-git checkout webpreview-pwa && git merge main
+git checkout ios-pwa && git merge main
 ```
 
 `upstream` → [EmeraldZhu/sonara](https://github.com/EmeraldZhu/sonara), a
