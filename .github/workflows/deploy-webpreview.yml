@@ -2,7 +2,7 @@ name: Deploy web preview to Cloudflare Pages
 
 on:
   push:
-    branches: [webpreview-pwa]
+    branches: [ios-pwa, webpreview-pwa]
   workflow_dispatch: {}
 
 jobs:
@@ -26,8 +26,12 @@ jobs:
 
       - run: pnpm --filter @lunara/app build:webpreview
 
+      # Each branch deploys under its own Pages branch name. Whichever branch
+      # is set as the project's production branch in the Cloudflare dashboard
+      # serves sonara-pwa.pages.dev; the other lands on a preview URL
+      # (<branch>.sonara-pwa.pages.dev).
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: 32fd6c0c5590543d3f8ab1911dc8d64c
-          command: pages deploy app/dist --project-name=sonara-pwa --branch=webpreview-pwa
+          command: pages deploy app/dist --project-name=sonara-pwa --branch=${{ github.ref_name }}
