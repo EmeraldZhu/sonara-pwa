@@ -8,5 +8,8 @@
     "build": "pnpm --filter @lunara/app build",
     "test": "pnpm --filter @lunara/app test",
     "preview": "pnpm --filter @lunara/app preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.115.0"
   }
 }
