@@ -9,6 +9,6 @@ bucket_name = "lunara-backups"
 
 [vars]
 # Comma-separated origins allowed to call this relay (your deployed app URLs).
-ALLOWED_ORIGINS = "https://lunara.app,http://localhost:5173"
+ALLOWED_ORIGINS = "https://sonara-pwa.pages.dev,https://webpreview-pwa.sonara-pwa.pages.dev,https://ios-pwa.sonara-pwa.pages.dev,http://localhost:5173"
 # Reject blobs larger than this many bytes (a period history is tiny).
 MAX_BLOB_BYTES = "5242880"

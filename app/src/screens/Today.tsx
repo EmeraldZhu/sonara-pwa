@@ -34,6 +34,7 @@ import {
 import { localToday } from '../lib/dates'
 import { useHorizontalDrag } from '../lib/useHorizontalDrag'
 import { publishWidgetSnapshot, type CycleWidgetSnapshot } from '../native/widgets'
+import { setCycleBadge } from '../lib/badge'
 import { useApp, type TrackerFocus } from '../state/appStore'
 
 interface DailyInsight {
@@ -322,6 +323,7 @@ export function Today() {
     if (!data || selectedDate !== today) return
 
     let snapshot: CycleWidgetSnapshot
+    let badgeDay: number | null = null
     if (data.goal === 'pregnancy') {
       const pregnancy = data.pregnancy
       snapshot = pregnancy
@@ -343,6 +345,7 @@ export function Today() {
           }
     } else {
       const cycleDay = data.prediction.cycleDay
+      badgeDay = cycleDay ?? null
       const nextPeriodDate = data.prediction.nextPeriodStart ?? undefined
       const daysToOvulation = data.prediction.ovulationDate
         ? daysBetween(selectedDate, data.prediction.ovulationDate)
@@ -384,6 +387,7 @@ export function Today() {
     }
 
     void publishWidgetSnapshot(snapshot).catch(() => undefined)
+    void setCycleBadge(badgeDay).catch(() => undefined)
   }, [data, selectedDate, today])
 
   if (!data) return <div className="page page-loading" aria-label="Loading today" />

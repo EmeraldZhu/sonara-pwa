@@ -133,20 +133,20 @@ no APNs account and no Apple developer programme.
 
 Tasks:
 
-- [ ] Swap the Resend transport for VAPID web push; keep the hourly cron, the
+- [x] Swap the Resend transport for VAPID web push; keep the hourly cron, the
       KV shape, the unsubscribe token, and the templates test.
-- [ ] Store push subscriptions in place of email addresses; keep the row to
+- [x] Store push subscriptions in place of email addresses; keep the row to
       subscription plus send times and nothing else.
-- [ ] Add a `push` handler to [`sw.ts`](../app/src/sw.ts). It must remain true
+- [x] Add a `push` handler to [`sw.ts`](../app/src/sw.ts). It must remain true
       that the worker never intercepts cross-origin requests.
-- [ ] Wire the PWA branch of `saveReminderPreferences`
+- [x] Wire the PWA branch of `saveReminderPreferences`
       ([`Settings.tsx:550`](../app/src/screens/Settings.tsx:550)) to subscribe
       and sync, replacing the "the native shells deliver them" copy.
-- [ ] Request notification permission from an explicit user gesture, and only
+- [x] Request notification permission from an explicit user gesture, and only
       when the app is installed — there is no push from a Safari tab.
-- [ ] Record the notification decision in the existing consent ledger, as the
+- [x] Record the notification decision in the existing consent ledger, as the
       native path already does.
-- [ ] Add `navigator.setAppBadge()` for cycle day. This works on installed iOS
+- [x] Add `navigator.setAppBadge()` for cycle day. This works on installed iOS
       web apps (16.4+) with no server involvement at all.
 - [ ] Consider Declarative Web Push (Safari 18.4+) as a later simplification;
       the server requirement is identical, so ship plain Web Push first.

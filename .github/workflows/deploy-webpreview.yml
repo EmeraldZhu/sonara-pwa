@@ -25,6 +25,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @lunara/app build:webpreview
+        env:
+          # Not secret: the reminders relay URL and its VAPID public key are
+          # meant to be embedded in the client build (must match the
+          # deployed Worker's VAPID_PUBLIC_KEY var in workers/reminders).
+          VITE_REMINDERS_ENDPOINT: https://lunara-reminders.justusmunene83.workers.dev
+          VITE_VAPID_PUBLIC_KEY: BHLzJHURXEs_6qHnZ8amP3UCCf3s0R61huABI_QjuDXmCwyxEq6ByoaMnItsbMjRR8lGVY0xW7Cn_qwsqvCuBXE
 
       # Each branch deploys under its own Pages branch name. Whichever branch
       # is set as the project's production branch in the Cloudflare dashboard

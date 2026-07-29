@@ -651,6 +651,10 @@ export const SK = {
   backupEndpoint: 'backupEndpoint',
   reminderEmail: 'reminderEmail',
   reminderTime: 'reminderTime',
+  /** Reminders push relay URL (webpreview only), user-editable like backupEndpoint. */
+  reminderPushEndpoint: 'reminderPushEndpoint',
+  /** JSON `{id, unsubToken}` for the current push subscription, if any. */
+  reminderPushSubscription: 'reminderPushSubscription',
   /** Result of the last `navigator.storage.persist()` attempt: 'granted' | 'denied' | 'unsupported'. */
   storagePersisted: 'storagePersisted',
 } as const

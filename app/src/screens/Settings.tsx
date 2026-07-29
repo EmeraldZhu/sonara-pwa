@@ -60,7 +60,14 @@ import {
   notificationPermission,
   syncReminderPlans,
 } from '../native/notifications'
-import { isNative, isWebPreview, nativePlatform } from '../native/runtime'
+import { isNative, isStandaloneDisplay, isWebPreview, nativePlatform } from '../native/runtime'
+import {
+  isWebPushSupported,
+  requestWebNotificationPermission,
+  syncReminderPush,
+  unsubscribeReminderPush,
+  type PushSubscriptionRecord,
+} from '../lib/webPush'
 import {
   clearSecureSecrets,
   deleteSecureSecret,
@@ -73,6 +80,8 @@ import { ensureStoragePersisted, type StoragePersistState } from '../native/stor
 import { useApp } from '../state/appStore'
 
 const DEVICE_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const DEFAULT_REMINDERS_ENDPOINT: string | undefined = import.meta.env.VITE_REMINDERS_ENDPOINT
+const VAPID_PUBLIC_KEY: string | undefined = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
 function profileHealthPermission(
   authorization: HealthPlatformStatus['authorization'],
@@ -85,6 +94,19 @@ function profileHealthPermission(
 
 function profileReminderPermission(permission: PermissionState): ReminderPermission {
   return permission === 'requested' ? 'not-requested' : permission
+}
+
+function parsePushSubscriptionRecord(raw: string | undefined): PushSubscriptionRecord | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<PushSubscriptionRecord>
+    if (typeof parsed.id === 'string' && typeof parsed.unsubToken === 'string') {
+      return { id: parsed.id, unsubToken: parsed.unsubToken }
+    }
+  } catch {
+    // fall through
+  }
+  return null
 }
 
 const GOAL_LABELS: Record<Goal, string> = {
@@ -194,6 +216,8 @@ export function Settings() {
       time,
       reminderSettings,
       profile,
+      reminderPushEndpoint,
+      reminderPushSubscription,
     ] =
       await Promise.all([
         getSetting(SK.pregnancyLMP),
@@ -205,6 +229,8 @@ export function Settings() {
         getSetting(SK.reminderTime),
         getSetting(REMINDER_SETTINGS_KEY),
         getHealthProfile(),
+        getSetting(SK.reminderPushEndpoint),
+        getSetting(SK.reminderPushSubscription),
       ])
     const pregnancyLmp = profile.reproductive.pregnancyLmp ?? legacyPregnancyLmp
     const pregnancyDating =
@@ -226,6 +252,8 @@ export function Settings() {
       recoveryCode: code ?? '',
       legacyReminderTime: time,
       reminderSettings,
+      reminderPushEndpoint: reminderPushEndpoint ?? DEFAULT_REMINDERS_ENDPOINT ?? '',
+      reminderPushSubscription: parsePushSubscriptionRecord(reminderPushSubscription),
     }
   }, [])
 
@@ -551,6 +579,22 @@ export function Settings() {
     }
   }
 
+  async function recordNotificationConsent(permission: ReminderPermission) {
+    if (permission === 'not-requested') return
+    const consentLedger = s!.profile.privacy.consentLedger
+      .filter((decision) => decision.purpose !== 'notifications')
+      .concat({
+        purpose: 'notifications' as const,
+        state: permission === 'granted' ? ('granted' as const) : ('declined' as const),
+        version: 1 as const,
+        decidedAt: new Date().toISOString(),
+      })
+    await putHealthProfile({
+      permissions: { notifications: permission },
+      privacy: { consentLedger },
+    })
+  }
+
   async function saveReminderPreferences(
     next: ReminderPreferences,
     requestPermission = false,
@@ -559,11 +603,18 @@ export function Settings() {
     setStatus(null)
     try {
       const hasEnabledPlans = next.plans.some((plan) => plan.enabled)
+      const installed = isStandaloneDisplay()
       let prepared = next
       let permission = profileReminderPermission(s!.profile.permissions.notifications)
 
       if (isNative && hasEnabledPlans) {
         permission = await notificationPermission(requestPermission)
+        prepared = withReminderPermission(next, permission)
+      } else if (!isNative && installed && isWebPushSupported() && hasEnabledPlans) {
+        const webPermission = requestPermission
+          ? await requestWebNotificationPermission()
+          : Notification.permission
+        permission = webPermission === 'granted' ? 'granted' : webPermission === 'denied' ? 'denied' : 'not-requested'
         prepared = withReminderPermission(next, permission)
       } else if (!isNative) {
         permission = 'not-requested'
@@ -591,39 +642,62 @@ export function Settings() {
             limit: 64,
           })
         }
-
-        if (permission !== 'not-requested') {
-          const consentLedger = s!.profile.privacy.consentLedger
-            .filter((decision) => decision.purpose !== 'notifications')
-            .concat({
-              purpose: 'notifications' as const,
-              state: permission === 'granted' ? 'granted' as const : 'declined' as const,
-              version: 1 as const,
-              decidedAt: new Date().toISOString(),
-            })
-          await putHealthProfile({
-            permissions: { notifications: permission },
-            privacy: { consentLedger },
-          })
+        await recordNotificationConsent(permission)
+      } else if (installed && isWebPushSupported()) {
+        if (!hasEnabledPlans || permission !== 'granted') {
+          await unsubscribeReminderPush(s!.reminderPushEndpoint, s!.reminderPushSubscription)
+          await removeSetting(SK.reminderPushSubscription)
+        } else {
+          const endpoint = await ensureReminderPushEndpoint()
+          if (endpoint && VAPID_PUBLIC_KEY) {
+            const record = await syncReminderPush(
+              endpoint,
+              VAPID_PUBLIC_KEY,
+              prepared.plans,
+              s!.reminderPushSubscription,
+            )
+            await setSetting(SK.reminderPushSubscription, JSON.stringify(record))
+          }
         }
+        await recordNotificationConsent(permission)
       }
 
-      if (!isNative) {
+      if (!isNative && !installed) {
         setStatus(
-          'Saved locally. Native alarms will be scheduled when these preferences are used in the iOS or Android app.',
+          hasEnabledPlans
+            ? 'Saved locally. Install Lunara to your home screen to receive push reminders — a browser tab cannot receive them.'
+            : 'Saved locally.',
+        )
+      } else if (!isNative && !isWebPushSupported()) {
+        setStatus(
+          hasEnabledPlans
+            ? 'Saved locally, but this browser does not support push notifications.'
+            : 'Saved locally.',
         )
       } else if (hasEnabledPlans && permission === 'denied') {
-        setStatus('Saved locally, but notifications are blocked in your device settings.')
+        setStatus('Saved, but notifications are blocked in your device settings.')
       } else if (hasEnabledPlans) {
-        setStatus('Private reminder schedule updated on this device.')
+        setStatus(
+          isNative
+            ? 'Private reminder schedule updated on this device.'
+            : 'Private reminder schedule updated — delivered by push while installed.',
+        )
       } else {
-        setStatus('All local reminders are off.')
+        setStatus('All reminders are off.')
       }
     } catch (reason) {
-      setStatus(reason instanceof Error ? reason.message : 'Could not update local reminders.')
+      setStatus(reason instanceof Error ? reason.message : 'Could not update reminders.')
     } finally {
       setReminderBusy(false)
     }
+  }
+
+  async function ensureReminderPushEndpoint(): Promise<string | null> {
+    if (s!.reminderPushEndpoint) return s!.reminderPushEndpoint
+    const endpoint = prompt('Reminders relay URL (your deployed Lunara reminders Worker):')
+    if (!endpoint) return null
+    await setSetting(SK.reminderPushEndpoint, endpoint)
+    return endpoint
   }
 
   function changeReminderPlan(

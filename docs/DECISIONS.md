@@ -30,3 +30,28 @@ lifecycle hooks (the `visibilitychange`/`pagehide` handler added in this same
 phase, or a periodic timer while the tab is foregrounded) to call `pushBackup`
 opportunistically, best-effort, without introducing new server-side
 infrastructure. Not done here — flagging only.
+
+## Phase 2: `lunara-backup` Worker still isn't deployed
+
+**Decision:** While deploying the Phase 2 reminders Worker
+([`workers/reminders`](../workers/reminders)), its `wrangler.toml` was found
+with a stale `ALLOWED_ORIGINS` of `https://lunara.app` — a placeholder that
+would CORS-block every request from the actual deployed app origins
+(`sonara-pwa.pages.dev` and its per-branch previews). Fixed and redeployed for
+`lunara-reminders`. The same placeholder existed in
+[`workers/backup/wrangler.toml`](../workers/backup/wrangler.toml) and was
+fixed there too, but `lunara-backup` was **not** redeployed — `wrangler
+deployments list` confirms it doesn't exist on the Cloudflare account at all
+yet (`Worker does not exist`, code 10007).
+
+**Why left this way:** standing it up for real needs an R2 bucket
+(`wrangler r2 bucket create lunara-backups`, per the comment in its
+`wrangler.toml`) plus an actual `wrangler deploy` — a bigger step than the
+CORS fix, and out of scope for what was asked in this pass.
+
+**Follow-up if picked up:** create the `lunara-backups` R2 bucket, `wrangler
+deploy` from `workers/backup`, then wire the resulting URL into
+`deploy-webpreview.yml` the same way `VITE_REMINDERS_ENDPOINT`/
+`VITE_VAPID_PUBLIC_KEY` were wired for reminders — today the backup endpoint
+is still onboarding-prompted/user-entered only, with a `VITE_BACKUP_ENDPOINT`
+convenience default that isn't set anywhere in CI either.
