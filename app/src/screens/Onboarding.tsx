@@ -1,5 +1,6 @@
 import { Children, isValidElement, type ReactNode, useMemo, useState } from 'react'
 import { LunaraMark } from '../components/LunaraMark'
+import { generateRecoveryCode } from '../crypto/vault'
 import {
   createDefaultHealthProfile,
   db,
@@ -22,6 +23,7 @@ import {
   DEFAULT_OPENAI_MODEL,
   type AssistantProvider,
 } from '../lib/assistant'
+import { pushBackup } from '../lib/backup'
 import { localToday } from '../lib/dates'
 import { addDays, toEpochDay } from '../engine/cycle'
 import {
@@ -30,17 +32,21 @@ import {
 } from '../engine/pregnancyDating'
 import type { HealthAuthorization } from '../native/health'
 import { importAppleHealthPeriodHistory } from '../native/healthImport'
-import { nativePlatform } from '../native/runtime'
+import { isStandaloneDisplay, isWebPreview, nativePlatform } from '../native/runtime'
 import {
   SECURE_SECRET_KEYS,
   setSecureSecret,
 } from '../native/secureVault'
 
+const DEFAULT_BACKUP_ENDPOINT: string | undefined = import.meta.env.VITE_BACKUP_ENDPOINT
+
 type StepId =
   | 'welcome'
+  | 'install'
   | 'name'
   | 'birth-year'
   | 'privacy'
+  | 'backup'
   | 'goal'
   | 'cycle-context'
   | 'cycle-history'
@@ -451,6 +457,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [healthImportAuthorization, setHealthImportAuthorization] =
     useState<HealthAuthorization>('not-determined')
   const [healthImportMessage, setHealthImportMessage] = useState<string | null>(null)
+  const [showInstallStep] = useState(() => isWebPreview && !isStandaloneDisplay())
+  const [backupEnabled, setBackupEnabled] = useState(Boolean(DEFAULT_BACKUP_ENDPOINT))
+  const [backupRecoveryCode] = useState(() => generateRecoveryCode())
+  const [backupCodeSaved, setBackupCodeSaved] = useState(false)
   const thisYear = new Date().getFullYear()
   const birth = Number(draft.birthYear)
   const age = /^\d{4}$/.test(draft.birthYear) ? thisYear - birth : null
@@ -461,7 +471,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   const hormonalMethod = HORMONAL_METHODS.has(draft.contraception)
   const steps = useMemo<StepId[]>(() => {
-    const next: StepId[] = ['welcome', 'name', 'birth-year', 'privacy', 'goal']
+    const next: StepId[] = ['welcome']
+    if (showInstallStep) next.push('install')
+    next.push('name', 'birth-year', 'privacy')
+    if (isWebPreview) next.push('backup')
+    next.push('goal')
     if (draft.goal === 'pregnancy') {
       next.push('pregnancy-context')
     } else {
@@ -482,7 +496,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     if ((age ?? 0) >= 18) next.push('ai')
     next.push('finish')
     return next
-  }, [age, draft.goal, draft.sleepImpact, draft.trackingAreas, hormonalMethod])
+  }, [age, draft.goal, draft.sleepImpact, draft.trackingAreas, hormonalMethod, showInstallStep])
 
   const progressSteps: StepId[] = steps.filter((step) => step !== 'welcome' && step !== 'finish')
   const progressIndex = Math.max(1, progressSteps.indexOf(current) + 1)
@@ -747,6 +761,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         )
       }
 
+      if (isWebPreview && backupEnabled && DEFAULT_BACKUP_ENDPOINT) {
+        await setSetting(SK.backupEndpoint, DEFAULT_BACKUP_ENDPOINT)
+        await setSetting('recoveryCode', backupRecoveryCode)
+        // Best-effort: the backup relay may be unreachable, but that must
+        // never block finishing setup. The user can retry from Settings.
+        await pushBackup(DEFAULT_BACKUP_ENDPOINT, backupRecoveryCode).catch(() => undefined)
+      }
+
       await setSetting(SK.onboarded, '1')
       onDone()
     } catch (error) {
@@ -786,6 +808,58 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <p className="ob-legal">Educational estimates only—not diagnosis or birth control.</p>
         </div>
         <button className="cta" onClick={next}>Build my baseline <span aria-hidden="true">→</span></button>
+      </Frame>
+    )
+  }
+
+  if (current === 'install') {
+    return (
+      <Frame {...frameProps} chapter="Install first" onSkip={next}>
+        <div className="ob-top-figure"><Moonseed /></div>
+        <QuestionIntro
+          eyebrow="Do this before you start logging"
+          title="Add Lunara to your home screen now."
+          body="A browser tab and the installed app use separate storage. If you log data in this tab and install later, that data will not carry over — it opens as an empty app."
+        />
+        <div className="ob-summary-list privacy">
+          {nativePlatform === 'ios' ? (
+            <>
+              <article>
+                <span className="local">1</span>
+                <div><strong>Tap the Share icon</strong><p>In Safari's toolbar (or Chrome/Edge on iOS 17+).</p></div>
+              </article>
+              <article>
+                <span className="local">2</span>
+                <div><strong>Choose "Add to Home Screen"</strong><p>Then tap Add.</p></div>
+              </article>
+              <article>
+                <span className="local">3</span>
+                <div><strong>Open Lunara from its new icon</strong><p>Come back and continue setup from there.</p></div>
+              </article>
+            </>
+          ) : (
+            <>
+              <article>
+                <span className="local">1</span>
+                <div><strong>Open the browser menu</strong><p>The ⋮ menu, or tap Install if a banner offers it.</p></div>
+              </article>
+              <article>
+                <span className="local">2</span>
+                <div><strong>Tap "Install app"</strong><p>Lunara appears in your app drawer.</p></div>
+              </article>
+              <article>
+                <span className="local">3</span>
+                <div><strong>Open Lunara from its icon</strong><p>Come back and continue setup from there.</p></div>
+              </article>
+            </>
+          )}
+        </div>
+        <div className="ob-why">
+          <span aria-hidden="true">i</span>
+          <p><strong>Why we ask first</strong> Installing also makes the browser more likely to protect this data from automatic eviction.</p>
+        </div>
+        <div className="spacer" />
+        <button className="cta" onClick={next}>I've installed it — continue</button>
       </Frame>
     )
   }
@@ -889,6 +963,73 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </label>
         <div className="spacer" />
         <button className="cta" disabled={!draft.privacyAccepted} onClick={next}>Continue privately</button>
+      </Frame>
+    )
+  }
+
+  if (current === 'backup') {
+    const canConfigureBackup = Boolean(DEFAULT_BACKUP_ENDPOINT)
+    return (
+      <Frame {...frameProps} chapter="Encrypted backup" onSkip={next}>
+        <QuestionIntro
+          eyebrow="The only real protection against loss"
+          title="Back up your data, end-to-end encrypted."
+          body="Unlike native, this browser build has no hardware-backed storage. A browser can clear its data at any time, so a zero-knowledge backup is on by default here."
+        />
+        {canConfigureBackup ? (
+          <>
+            <label className={`ob-consent ${backupEnabled ? 'selected' : ''}`}>
+              <input
+                type="checkbox"
+                checked={backupEnabled}
+                onChange={(event) => setBackupEnabled(event.target.checked)}
+              />
+              <span>
+                <strong>Enable encrypted cloud backup</strong>
+                <small>The server only ever stores an opaque, encrypted blob — it cannot read your data.</small>
+              </span>
+            </label>
+            {backupEnabled && (
+              <>
+                <div className="ob-date-card single">
+                  <label>
+                    <span>Your recovery code</span>
+                    <div className="field ob-hero-field">
+                      <input readOnly value={backupRecoveryCode} />
+                    </div>
+                  </label>
+                </div>
+                <div className="ob-safety-note">
+                  <strong>Write this down now — it is shown only once.</strong>
+                  <p>Without it, your backup cannot be restored. Lunara never sees or stores it in plain text.</p>
+                </div>
+                <label className={`ob-consent ${backupCodeSaved ? 'selected' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={backupCodeSaved}
+                    onChange={(event) => setBackupCodeSaved(event.target.checked)}
+                  />
+                  <span>
+                    <strong>I've saved my recovery code somewhere safe</strong>
+                  </span>
+                </label>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="ob-safety-note">
+            <strong>No backup relay is configured for this build.</strong>
+            <p>Ask whoever deployed this web preview to set one up. Until then, use "Export encrypted" in Settings regularly.</p>
+          </div>
+        )}
+        <div className="spacer" />
+        <button
+          className="cta"
+          disabled={canConfigureBackup && backupEnabled && !backupCodeSaved}
+          onClick={next}
+        >
+          Continue
+        </button>
       </Frame>
     )
   }

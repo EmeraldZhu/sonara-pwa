@@ -16,6 +16,17 @@ export const nativePlatform = Capacitor.getPlatform()
 export const isWebPreview = !isNative && import.meta.env.MODE === 'webpreview'
 
 /**
+ * True once the PWA is launched from its home-screen icon rather than a
+ * browser tab. iOS ships no `beforeinstallprompt`, so this is the only signal
+ * available to decide whether to show install instructions.
+ */
+export function isStandaloneDisplay(): boolean {
+  if (typeof window === 'undefined') return false
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return window.matchMedia?.('(display-mode: standalone)').matches || nav.standalone === true
+}
+
+/**
  * Keep the React application platform-agnostic while the native shells own
  * operating-system concerns. Every call is guarded so the browser build
  * remains a useful development surface.

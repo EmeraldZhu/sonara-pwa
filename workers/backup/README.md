@@ -10,3 +10,12 @@ Contract (to implement):
 - `PUT /v1/blob/:id` — store encrypted snapshot (size-capped)
 - `GET /v1/blob/:id` — fetch snapshot
 - The Worker never sees key material; `:id` is derived client-side.
+
+## Wiring it into the `webpreview` build
+
+After deploying this Worker, set `VITE_BACKUP_ENDPOINT` to its URL when
+building the `webpreview` app (e.g. in `app/.env.webpreview` or the CI
+environment). Onboarding defaults backup to on and configures this endpoint
+automatically only when that variable is set at build time; otherwise the
+backup step tells the user no relay is configured and points them at manual
+"Export encrypted" instead.

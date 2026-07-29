@@ -69,6 +69,7 @@ import {
   secureVaultStatus,
 } from '../native/secureVault'
 import { getWidgetStatus, type WidgetStatus } from '../native/widgets'
+import { ensureStoragePersisted, type StoragePersistState } from '../native/storage'
 import { useApp } from '../state/appStore'
 
 const DEVICE_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -142,6 +143,7 @@ export function Settings() {
   const [biometrics, setBiometrics] = useState<BiometricStatus | null>(null)
   const [health, setHealth] = useState<HealthPlatformStatus | null>(null)
   const [widget, setWidget] = useState<WidgetStatus | null>(null)
+  const [storagePersisted, setStoragePersisted] = useState<StoragePersistState | null>(null)
   const [capabilityBusy, setCapabilityBusy] = useState(false)
   const [reminderBusy, setReminderBusy] = useState(false)
   const [reminders, setReminders] = useState<ReminderPreferences | null>(null)
@@ -157,8 +159,9 @@ export function Settings() {
       getBiometricStatus(),
       getHealthPlatformStatus(),
       getWidgetStatus(),
+      ensureStoragePersisted(),
     ])
-      .then(([openAiKey, anthropicKey, vault, biometricStatus, healthStatus, widgetStatus]) => {
+      .then(([openAiKey, anthropicKey, vault, biometricStatus, healthStatus, widgetStatus, persisted]) => {
         if (!alive) return
         setHasOpenAiKey(Boolean(openAiKey))
         setHasAnthropicKey(Boolean(anthropicKey))
@@ -170,6 +173,7 @@ export function Settings() {
         setBiometrics(biometricStatus)
         setHealth(healthStatus)
         setWidget(widgetStatus)
+        setStoragePersisted(persisted)
       })
       .catch((reason: unknown) => {
         if (alive) setStatus(reason instanceof Error ? reason.message : 'Could not inspect native services.')
@@ -668,6 +672,18 @@ export function Settings() {
           Data here lives in this browser only; it is not the hardware-backed storage
           the native apps use, so treat this build as a way to try Lunara, not to keep
           your real health records.
+          <p style={{ margin: '8px 0 0' }}>
+            <strong>Storage protection: </strong>
+            {storagePersisted === 'granted'
+              ? 'Granted — the browser will avoid evicting this data under storage pressure.'
+              : storagePersisted === 'denied'
+                ? 'Not granted. Installing to your home screen and using the app regularly makes the browser more likely to grant this.'
+                : storagePersisted === 'unsupported'
+                  ? 'Not supported in this browser.'
+                  : 'Checking…'}
+            {' '}This is separate from encrypted backup below, which is the only real
+            protection against losing your data.
+          </p>
         </div>
       )}
 

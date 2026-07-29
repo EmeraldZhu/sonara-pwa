@@ -651,4 +651,6 @@ export const SK = {
   backupEndpoint: 'backupEndpoint',
   reminderEmail: 'reminderEmail',
   reminderTime: 'reminderTime',
+  /** Result of the last `navigator.storage.persist()` attempt: 'granted' | 'denied' | 'unsupported'. */
+  storagePersisted: 'storagePersisted',
 } as const

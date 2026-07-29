@@ -17,6 +17,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Settings } from './screens/Settings'
 import { Today } from './screens/Today'
 import { isNative } from './native/runtime'
+import { ensureStoragePersisted } from './native/storage'
 import {
   CycleReportScreen,
   PerimenopauseScreen,
@@ -63,6 +64,12 @@ export default function App() {
     })
   }, [])
 
+  useEffect(() => {
+    void ensureStoragePersisted().catch((error: unknown) => {
+      console.error('[Lunara startup] Could not check storage persistence.', error)
+    })
+  }, [])
+
   const flags = useLiveQuery(async () => {
     const [ob, pin, legacyPregnancyLmp, profile] = await Promise.all([
       getSetting(SK.onboarded),
@@ -106,6 +113,22 @@ export default function App() {
     })
     return () => {
       void listener?.remove()
+    }
+  }, [setLocked])
+
+  useEffect(() => {
+    // The native path re-locks via `appStateChange` above. The web build has
+    // no such event, so a PIN user's data would otherwise stay on screen
+    // through every tab switch or app-switcher backgrounding.
+    if (isNative) return
+    async function relockIfHidden() {
+      if (document.visibilityState === 'hidden' && (await getSetting(SK.pinHash))) setLocked(true)
+    }
+    document.addEventListener('visibilitychange', relockIfHidden)
+    document.addEventListener('pagehide', relockIfHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', relockIfHidden)
+      document.removeEventListener('pagehide', relockIfHidden)
     }
   }, [setLocked])
 

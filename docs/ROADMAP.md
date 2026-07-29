@@ -88,25 +88,25 @@ infrastructure; it is the smallest, highest-value phase.
 
 Tasks:
 
-- [ ] Call `navigator.storage.persist()` on first run and record the result.
+- [x] Call `navigator.storage.persist()` on first run and record the result.
       WebKit grants it on heuristics that include being installed to the home
       screen. Currently absent from the codebase entirely.
-- [ ] Surface the grant state in Settings next to the existing web-preview
+- [x] Surface the grant state in Settings next to the existing web-preview
       notice, so a user can see whether their data is protected.
-- [ ] Default the zero-knowledge backup ([`workers/backup`](../workers/backup))
+- [x] Default the zero-knowledge backup ([`workers/backup`](../workers/backup))
       to on in the `webpreview` build. It is optional on native; on the web it
       is the only thing between a user and total loss.
-- [ ] Prompt for a recovery code during onboarding in the PWA rather than
+- [x] Prompt for a recovery code during onboarding in the PWA rather than
       leaving backup buried in Settings.
-- [ ] Re-lock on `visibilitychange` / `pagehide` when a PIN is set. The
+- [x] Re-lock on `visibilitychange` / `pagehide` when a PIN is set. The
       existing listener at [`App.tsx:100`](../app/src/App.tsx:100) is gated on
       `isNative`, so a PIN user's data currently stays on screen through every
       app switch.
-- [ ] Move installation ahead of any logging in onboarding. Data logged in the
+- [x] Move installation ahead of any logging in onboarding. Data logged in the
       Safari tab does not carry into the installed icon — separate storage
       buckets — so a user who tracks for a week and then installs opens an
       empty app.
-- [ ] Add an install-instruction sheet. iOS has no `beforeinstallprompt`, so
+- [x] Add an install-instruction sheet. iOS has no `beforeinstallprompt`, so
       the prompt must be authored; detect standalone mode to suppress it.
 
 **Done when:** a fresh install reports persisted storage, holds a recovery
